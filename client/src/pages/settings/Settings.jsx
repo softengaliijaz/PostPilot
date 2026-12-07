@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import PageHeader from '../../components/common/PageHeader';
+import Card from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
 
 export default function Settings() {
   const [form, setForm] = useState(() => ({
@@ -19,9 +21,10 @@ export default function Settings() {
   }
   return <div>
     <PageHeader eyebrow="Workspace" title="Settings" description="Manage your profile, security, timezone, and preferences." />
-    <form className="settings-layout" onSubmit={save}>
-      <section className="panel settings-card"><h2>Preferences</h2><label>Timezone<select value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })}><option>Asia/Karachi</option><option>UTC</option><option>Europe/London</option><option>America/New_York</option></select></label><label>Theme<select value={form.theme} onChange={(e) => setForm({ ...form, theme: e.target.value })}><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label><label className="toggle-row"><span>Email notifications</span><input type="checkbox" checked={form.emailNotifications} onChange={(e) => setForm({ ...form, emailNotifications: e.target.checked })}/></label><label className="toggle-row"><span>Schedule reminders</span><input type="checkbox" checked={form.scheduleReminders} onChange={(e) => setForm({ ...form, scheduleReminders: e.target.checked })}/></label></section>
-      <div className="settings-actions"><button className="primary-button" type="submit">Save changes</button></div>
+    <form className="grid grid-cols-1 gap-4 lg:grid-cols-2" onSubmit={save}>
+      <Card className="p-5"><h2 className="mb-4 text-sm font-bold">Preferences</h2><label className="mb-4 flex flex-col gap-2 text-xs font-bold">Timezone<select className="h-10 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-subtle)] px-3 text-sm" value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })}><option>Asia/Karachi</option><option>UTC</option><option>Europe/London</option><option>America/New_York</option></select></label><label className="mb-4 flex flex-col gap-2 text-xs font-bold">Theme<select className="h-10 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-subtle)] px-3 text-sm" value={form.theme} onChange={(e) => setForm({ ...form, theme: e.target.value })}><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label><label className="flex h-10 items-center justify-between text-xs font-bold"><span>Email notifications</span><input className="size-4 accent-indigo-600" type="checkbox" checked={form.emailNotifications} onChange={(e) => setForm({ ...form, emailNotifications: e.target.checked })}/></label><label className="mt-2 flex h-10 items-center justify-between text-xs font-bold"><span>Schedule reminders</span><input className="size-4 accent-indigo-600" type="checkbox" checked={form.scheduleReminders} onChange={(e) => setForm({ ...form, scheduleReminders: e.target.checked })}/></label></Card>
+      <Card className="p-5"><h2 className="mb-4 text-sm font-bold">Workspace identity</h2><p className="text-sm text-[var(--app-muted)]">This is an open personal workspace. Account authentication is not enabled in Phase 1.</p></Card>
+      <div className="flex justify-end lg:col-span-2"><Button type="submit">Save changes</Button></div>
     </form>
   </div>;
 }

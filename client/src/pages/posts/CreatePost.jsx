@@ -4,11 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 import PageHeader from '../../components/common/PageHeader';
+import Card from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
 
 export default function CreatePost() {
   const { id } = useParams();
   const { data: existing, isLoading } = useQuery({ queryKey: ['post', id], enabled: Boolean(id), queryFn: async () => (await api.get(`/posts/${id}`)).data.data });
-  if (id && isLoading) return <div className="app-loading">Loading post...</div>;
+  if (id && isLoading) return <div className="grid min-h-64 place-items-center text-sm text-[var(--app-muted)]">Loading post...</div>;
   if (id && existing) return <PostEditor key={existing._id} id={id} initialPost={existing} />;
   return <PostEditor id={null} initialPost={null} />;
 }
@@ -40,22 +42,22 @@ function PostEditor({ id, initialPost }) {
   return (
     <div>
       <PageHeader eyebrow="Post editor" title={id ? 'Edit post' : 'Create post'} description="Prepare your content and publishing preferences." />
-      <div className="editor-layout">
-        <section className="panel editor-form">
-          <label>Post title<input value={form.title} onChange={(e) => update('title', e.target.value)} placeholder="Internal title" /></label>
-          <label>Caption<textarea rows={9} value={form.caption} onChange={(e) => update('caption', e.target.value)} placeholder="Write your post caption..." /></label>
-          <div className="platform-selector"><div><strong>Platforms</strong><small>Future integrations will use these selections</small></div>{['facebook','instagram','tiktok','linkedin'].map((platform) => {
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <Card className="p-5">
+          <label className="mb-4 flex flex-col gap-2 text-xs font-bold">Post title<input className="h-10 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-subtle)] px-3 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/10" value={form.title} onChange={(e) => update('title', e.target.value)} placeholder="Internal title" /></label>
+          <label className="flex flex-col gap-2 text-xs font-bold">Caption<textarea className="min-h-48 resize-y rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-subtle)] px-3 py-3 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/10" rows={9} value={form.caption} onChange={(e) => update('caption', e.target.value)} placeholder="Write your post caption..." /></label>
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4"><div className="col-span-full mb-1 flex flex-col"><strong className="text-sm">Platforms</strong><small className="mt-1 text-xs text-[var(--app-muted)]">Future integrations will use these selections</small></div>{['facebook','instagram','tiktok','linkedin'].map((platform) => {
             const selected = form.selectedPlatforms.includes(platform);
-            return <button type="button" className={selected ? 'selected' : ''} key={platform} onClick={() => update('selectedPlatforms', selected ? form.selectedPlatforms.filter((item) => item !== platform) : [...form.selectedPlatforms, platform])}>{platform}</button>;
+            return <button type="button" className={`h-10 rounded-lg border text-xs font-bold capitalize ${selected ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300' : 'border-[var(--app-border)] bg-[var(--app-surface)] text-[var(--app-muted)]'}`} key={platform} onClick={() => update('selectedPlatforms', selected ? form.selectedPlatforms.filter((item) => item !== platform) : [...form.selectedPlatforms, platform])}>{platform}</button>;
           })}</div>
-        </section>
-        <aside className="panel editor-options">
-          <h2>Publishing</h2>
-          <label>Schedule date and time<input type="datetime-local" value={form.scheduledAt} onChange={(e) => update('scheduledAt', e.target.value)} /></label>
-          <div className="option-note">Phase 1 records scheduled posts only. External publishing begins in a later approved phase.</div>
-          <button className="primary-button full-button" disabled={saving} onClick={() => save(form.scheduledAt ? 'scheduled' : 'draft')}>{saving ? 'Saving...' : form.scheduledAt ? 'Schedule post' : 'Save draft'}</button>
-          <button className="secondary-button full-button" disabled={saving} onClick={() => save('draft')}>Save as draft</button>
-        </aside>
+        </Card>
+        <Card className="h-fit p-5">
+          <h2 className="mb-4 text-sm font-bold">Publishing</h2>
+          <label className="flex flex-col gap-2 text-xs font-bold">Schedule date and time<input className="h-10 rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-subtle)] px-3 text-sm outline-none" type="datetime-local" value={form.scheduledAt} onChange={(e) => update('scheduledAt', e.target.value)} /></label>
+          <div className="my-3 rounded-lg bg-[var(--app-surface-subtle)] p-3 text-xs leading-5 text-[var(--app-muted)]">Phase 1 records scheduled posts only. External publishing begins in a later approved phase.</div>
+          <Button className="w-full" disabled={saving} onClick={() => save(form.scheduledAt ? 'scheduled' : 'draft')}>{saving ? 'Saving...' : form.scheduledAt ? 'Schedule post' : 'Save draft'}</Button>
+          <Button variant="secondary" className="mt-2 w-full" disabled={saving} onClick={() => save('draft')}>Save as draft</Button>
+        </Card>
       </div>
     </div>
   );
