@@ -3,6 +3,8 @@ import * as postService from '../services/post.service.js';
 import asyncHandler from '../utils/asyncHandler.js';
 import ApiError from '../utils/ApiError.js';
 import { sendSuccess } from '../utils/ApiResponse.js';
+import Post from '../models/Post.js';
+import { publishFacebookPost } from '../integrations/facebook/facebook.service.js';
 
 const postSchema = z.object({
   title: z.string().trim().max(160).optional().default(''),
@@ -29,3 +31,21 @@ export const create = asyncHandler(async (req, res) => sendSuccess(res, 201, awa
 export const update = asyncHandler(async (req, res) => sendSuccess(res, 200, await postService.updatePost(req.params.id, parsePost(req.body)), 'Post updated'));
 export const remove = asyncHandler(async (req, res) => sendSuccess(res, 200, await postService.deletePost(req.params.id), 'Post deleted'));
 export const duplicate = asyncHandler(async (req, res) => sendSuccess(res, 201, await postService.duplicatePost(req.params.id), 'Post duplicated'));
+export const publish = asyncHandler(async (req, res) => {
+  const post = await Post.findById(req.params.id);
+  if (!post) throw new ApiError(404, 'Post not found');
+  if (post.status === 'published') throw new ApiError(409, 'Post has already been published');
+  post.status = 'processing';
+  await post.save();
+  try {
+    await publishFacebookPost(post);
+    post.status = 'published';
+    post.publishedAt = new Date();
+    await post.save();
+    sendSuccess(res, 200, post, 'Post published to Facebook');
+  } catch (error) {
+    post.status = 'failed';
+    await post.save();
+    throw error;
+  }
+});

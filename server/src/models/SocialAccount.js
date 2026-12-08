@@ -14,4 +14,5 @@ const socialAccountSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 socialAccountSchema.index({ platform: 1 });
+socialAccountSchema.index({ platform: 1, platformAccountId: 1 }, { unique: true, sparse: true });
 export default mongoose.model('SocialAccount', socialAccountSchema);

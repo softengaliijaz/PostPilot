@@ -10,12 +10,13 @@ import Button from '../../components/ui/Button';
 export default function CreatePost() {
   const { id } = useParams();
   const { data: existing, isLoading } = useQuery({ queryKey: ['post', id], enabled: Boolean(id), queryFn: async () => (await api.get(`/posts/${id}`)).data.data });
+  const accountsQuery = useQuery({ queryKey: ['facebook-accounts'], queryFn: async () => (await api.get('/integrations/facebook/status')).data.data.accounts || [] });
   if (id && isLoading) return <div className="grid min-h-64 place-items-center text-sm text-[var(--app-muted)]">Loading post...</div>;
-  if (id && existing) return <PostEditor key={existing._id} id={id} initialPost={existing} />;
-  return <PostEditor id={null} initialPost={null} />;
+  if (id && existing) return <PostEditor key={existing._id} id={id} initialPost={existing} facebookAccounts={accountsQuery.data || []} />;
+  return <PostEditor id={null} initialPost={null} facebookAccounts={accountsQuery.data || []} />;
 }
 
-function PostEditor({ id, initialPost }) {
+function PostEditor({ id, initialPost, facebookAccounts }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(() => initialPost ? {
     title: initialPost.title || '',
@@ -23,7 +24,8 @@ function PostEditor({ id, initialPost }) {
     status: initialPost.status || 'draft',
     scheduledAt: initialPost.scheduledAt ? new Date(initialPost.scheduledAt).toISOString().slice(0, 16) : '',
     selectedPlatforms: initialPost.selectedPlatforms || [],
-  } : { title: '', caption: '', status: 'draft', scheduledAt: '', selectedPlatforms: [] });
+    selectedAccounts: initialPost.selectedAccounts || [],
+  } : { title: '', caption: '', status: 'draft', scheduledAt: '', selectedPlatforms: [], selectedAccounts: [] });
   const [saving, setSaving] = useState(false);
 
   function update(field, value) { setForm((current) => ({ ...current, [field]: value })); }
@@ -37,6 +39,26 @@ function PostEditor({ id, initialPost }) {
       navigate('/posts');
     } catch (error) { toast.error(error.response?.data?.message || 'Unable to save post'); }
     finally { setSaving(false); }
+  }
+  async function publishNow() {
+    setSaving(true);
+    try {
+      let postId = id;
+      const payload = { ...form, status: 'processing', scheduledAt: null };
+      if (!postId) {
+        const response = await api.post('/posts', payload);
+        postId = response.data.data._id;
+      } else {
+        await api.put(`/posts/${postId}`, payload);
+      }
+      await api.post(`/posts/${postId}/publish`);
+      toast.success('Post published to Facebook');
+      navigate('/posts');
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Unable to publish post');
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -57,8 +79,10 @@ function PostEditor({ id, initialPost }) {
           <div className="my-3 rounded-lg bg-[var(--app-surface-subtle)] p-3 text-xs leading-5 text-[var(--app-muted)]">Phase 1 records scheduled posts only. External publishing begins in a later approved phase.</div>
           <Button className="w-full" disabled={saving} onClick={() => save(form.scheduledAt ? 'scheduled' : 'draft')}>{saving ? 'Saving...' : form.scheduledAt ? 'Schedule post' : 'Save draft'}</Button>
           <Button variant="secondary" className="mt-2 w-full" disabled={saving} onClick={() => save('draft')}>Save as draft</Button>
+          {form.selectedPlatforms.includes('facebook') && <Button variant="secondary" className="mt-2 w-full" disabled={saving || (facebookAccounts.length > 0 && !form.selectedAccounts?.length)} onClick={publishNow}>Publish to Facebook</Button>}
         </Card>
       </div>
+      {form.selectedPlatforms.includes('facebook') && <div className="mt-5"><strong className="text-sm">Facebook Page</strong>{facebookAccounts.length ? <select className="mt-2 h-10 w-full rounded-lg border border-[var(--app-border)] bg-[var(--app-surface-subtle)] px-3 text-sm" value={form.selectedAccounts?.[0] || ''} onChange={(e) => update('selectedAccounts', e.target.value ? [e.target.value] : [])}><option value="">Select a connected Page</option>{facebookAccounts.map((account) => <option value={account._id} key={account._id}>{account.accountName}</option>)}</select> : <p className="mt-2 text-xs text-[var(--app-muted)]">Connect a Facebook Page before publishing.</p>}</div>}
     </div>
   );
 }

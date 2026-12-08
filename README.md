@@ -41,3 +41,7 @@ The client runs on `http://localhost:5173` and the API on `http://localhost:5000
 - `npm test` - run server tests
 
 See `docs/` for architecture, database, API, security, environment, deployment, testing, and roadmap details.
+
+## Security configuration
+
+Never commit `.env` files or Facebook credentials. Use separate development and production Meta apps, configure HTTPS in production, and securely back up `TOKEN_ENCRYPTION_KEY`; changing or losing it makes stored OAuth tokens unreadable.

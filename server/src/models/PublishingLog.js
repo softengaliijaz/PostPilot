@@ -10,5 +10,5 @@ const publishingLogSchema = new mongoose.Schema({
   attemptedAt: { type: Date, default: Date.now },
 }, { timestamps: true });
 
-publishingLogSchema.index({ postId: 1, platform: 1 }, { unique: true });
+publishingLogSchema.index({ postId: 1, platform: 1, attemptedAt: -1 });
 export default mongoose.model('PublishingLog', publishingLogSchema);

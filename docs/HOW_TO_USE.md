@@ -173,7 +173,9 @@ The platform is designed to support:
 - TikTok
 - LinkedIn
 
-Each platform will use its official API and OAuth authentication flow.
+Facebook is the first integration implemented. Configure `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_REDIRECT_URI`, and `TOKEN_ENCRYPTION_KEY`, then open Connected Accounts and select Connect Facebook.
+
+The server handles the OAuth callback and stores encrypted Page tokens. Instagram, TikTok, and LinkedIn remain Coming Soon until their approved implementation phases.
 
 Platform connections and publishing capabilities will become available progressively as their respective development phases are completed.
 
@@ -185,13 +187,13 @@ Never manually enter access tokens into frontend forms or expose them through AP
 
 Development follows this sequence:
 
-| Phase   | Implementation                                            |
-| ------- | --------------------------------------------------------- |
+| Phase   | Implementation                            |
+| ------- | ----------------------------------------- |
 | Phase 1 | UI, backend, database, and configurations |
-| Phase 2 | Facebook integration                                      |
-| Phase 3 | Instagram integration                                     |
-| Phase 4 | TikTok integration                                        |
-| Phase 5 | LinkedIn integration                                      |
+| Phase 2 | Facebook integration                      |
+| Phase 3 | Instagram integration                     |
+| Phase 4 | TikTok integration                        |
+| Phase 5 | LinkedIn integration                      |
 
 Each phase must be tested and approved before proceeding to the next.
 

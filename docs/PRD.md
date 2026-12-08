@@ -20,3 +20,4 @@ The personal owner of the PostPilot installation.
 - No social platform appears connected unless a real account record exists.
 - Mobile and desktop layouts remain usable.
 - External publishing and OAuth are out of scope until later approved phases.
+- Phase 2 adds real Facebook Page OAuth and publishing; Instagram, TikTok, and LinkedIn remain out of scope.

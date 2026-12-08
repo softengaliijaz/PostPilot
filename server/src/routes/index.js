@@ -7,6 +7,7 @@ import mediaRoutes from './media.routes.js';
 import analyticsRoutes from './analytics.routes.js';
 import notificationRoutes from './notification.routes.js';
 import settingsRoutes from './settings.routes.js';
+import facebookRoutes from '../integrations/facebook/facebook.routes.js';
 
 const router = Router();
 router.use('/dashboard', dashboardRoutes);
@@ -17,5 +18,6 @@ router.use('/media', mediaRoutes);
 router.use('/analytics', analyticsRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/settings', settingsRoutes);
+router.use('/integrations/facebook', facebookRoutes);
 
 export default router;

@@ -2,6 +2,11 @@ node_modules/
 dist/
 .env
 .env.local
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
 server/uploads/*
 !server/uploads/.gitkeep
 *.log

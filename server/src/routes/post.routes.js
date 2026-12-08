@@ -8,4 +8,5 @@ router.get('/:id', controller.get);
 router.put('/:id', controller.update);
 router.delete('/:id', controller.remove);
 router.post('/:id/duplicate', controller.duplicate);
+router.post('/:id/publish', controller.publish);
 export default router;
