@@ -17,3 +17,7 @@ Phase 1 collections belong to a single personal workspace and do not contain `us
 ## Key indexes
 
 Posts are indexed by status/time; schedules by time; notifications by read/time. ScheduledPost has unique `postId`, and PublishingLog has a post/platform duplicate guard.
+
+## Daily service
+
+The automations singleton stores scan times, schedule, account bindings and a hidden encrypted provider key. Sparse unique indexes on posts.sourceKey, publishinglogs.deliveryKey and publishinglogs.dailySlot enforce one library row per episode, one record per episode and platform, and one reservation per platform and local day. Ordinary manual posts omit these fields.

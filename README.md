@@ -1,46 +1,24 @@
 # PostPilot
 
-POSTPILOT is a MERN social media management platform for a single local owner. It opens directly to the dashboard and provides post management, scheduling records, media management, analytics foundations, notifications, settings, and responsive UI. External publishing integrations are not implemented.
+PostPilot is a single-owner local dashboard and daily video publisher for Facebook, Instagram, TikTok and LinkedIn. See [the operating guide](docs/HOW_TO_USE.md) for account setup and troubleshooting.
 
-## Development phase
+## Run locally
 
-**Current phase:** Phase 1 - Foundation
+Use Node 22.23 or later and MongoDB. From PowerShell in the project directory, run the following for a fresh installation. Preserve any existing server/.env and its encryption key.
 
-Phase 2 (Facebook), Phase 3 (Instagram), Phase 4 (TikTok), and Phase 5 (LinkedIn) require explicit approval before implementation.
-Last: Final Re-Run for Complete CodeBase & Website.
-
-## Stack
-
-- React, Vite, React Router, TanStack Query, Tailwind CSS, Recharts
-- Node.js, Express, MongoDB, Mongoose
-- Open, single-user personal workspace
-- BullMQ/Redis architecture prepared but disabled until a worker is needed
-
-## Quick start
-
-```bash
-npm install
-cp .env.example server/.env
-npm run dev
+```powershell
+npm ci
+npm --prefix server ci
+npm --prefix client ci
+if (!(Test-Path server/.env)) { Copy-Item .env.example server/.env }
+# Set TOKEN_ENCRYPTION_KEY in server/.env before connecting a profile.
+npm run build
+npm start
 ```
 
-For local infrastructure, MongoDB and Redis can be started with:
+Open [Daily queue](http://127.0.0.1:5000/daily). For Windows background operation, stop the foreground instance and run ./scripts/install-service.ps1 once. This registers the current user's sign-in task and starts it. The dashboard and worker use the same process. Use npm run dev only when the installed task is stopped.
 
-```bash
-docker compose up -d mongo redis
-```
-
-The client runs on `http://localhost:5173` and the API on `http://localhost:5000`.
-
-## Commands
-
-- `npm run dev` - run client and server
-- `npm run client` - run Vite
-- `npm run server` - run Express with Nodemon
-- `npm run build` - build the client
-- `npm test` - run server tests
-
-See `docs/` for architecture, database, API, security, environment, deployment, testing, and roadmap details.
+Daily publishing uses MongoDB. The separate manual Facebook scheduler still uses the optional Redis queue. Run npm test, npm run lint and npm run build before deploying.
 
 ## Security configuration
 

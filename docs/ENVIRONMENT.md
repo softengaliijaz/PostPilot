@@ -2,21 +2,23 @@
 
 Copy `.env.example` to `server/.env`.
 
-| Variable           | Purpose                            | Required         |
-| ------------------ | ---------------------------------- | ---------------- |
-| `NODE_ENV`         | Development or production behavior | Yes              |
-| `PORT`             | API port                           | No, default 5000 |
-| `MONGODB_URI`      | MongoDB connection string          | Yes              |
-| `CLIENT_URL`       | Comma-separated CORS origins       | Yes              |
-| `REDIS_URL`        | Future BullMQ connection           | Optional Phase 1 |
-| `MEDIA_UPLOAD_DIR` | Local upload directory             | No               |
-| `FACEBOOK_APP_ID` | Meta app ID | Phase 2 |
-| `FACEBOOK_APP_SECRET` | Meta app secret | Phase 2 |
-| `FACEBOOK_REDIRECT_URI` | Facebook OAuth callback URL | Phase 2 |
-| `FACEBOOK_GRAPH_VERSION` | Graph API version | No |
-| `FACEBOOK_SCOPES` | Comma-separated Facebook permissions | No |
-| `TOKEN_ENCRYPTION_KEY` | Server-only AES-256-GCM key | Phase 2 |
-| `ENABLE_PUBLISHING_QUEUE` | Enables BullMQ publishing worker | No |
+| Variable                  | Purpose                              | Required                   |
+| ------------------------- | ------------------------------------ | -------------------------- |
+| `NODE_ENV`                | Development or production behavior   | Yes                        |
+| `PORT`                    | API port                             | No, default 5000           |
+| `MONGODB_URI`             | MongoDB connection string            | Yes                        |
+| `CLIENT_URL`              | Comma-separated CORS origins         | Yes                        |
+| `CONTENT_ROOT`            | TechSolNexa library folder           | Defaults to E:\TechSolNexa |
+| `DEFAULT_TIMEZONE`        | Daily publishing timezone            | Defaults to Asia/Karachi   |
+| `REDIS_URL`               | Future BullMQ connection             | Optional Phase 1           |
+| `MEDIA_UPLOAD_DIR`        | Local upload directory               | No                         |
+| `FACEBOOK_APP_ID`         | Meta app ID                          | Phase 2                    |
+| `FACEBOOK_APP_SECRET`     | Meta app secret                      | Phase 2                    |
+| `FACEBOOK_REDIRECT_URI`   | Facebook OAuth callback URL          | Phase 2                    |
+| `FACEBOOK_GRAPH_VERSION`  | Graph API version                    | No                         |
+| `FACEBOOK_SCOPES`         | Comma-separated Facebook permissions | No                         |
+| `TOKEN_ENCRYPTION_KEY`    | Server-only AES-256-GCM key          | Required for profile setup |
+| `ENABLE_PUBLISHING_QUEUE` | Enables BullMQ publishing worker     | No                         |
 
 ## Secret handling
 

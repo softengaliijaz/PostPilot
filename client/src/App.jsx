@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
 import DashboardLayout from './components/layout/DashboardLayout';
+import Daily from './pages/Daily';
 import Dashboard from './pages/dashboard/Dashboard';
 import Posts from './pages/posts/Posts';
 import CreatePost from './pages/posts/CreatePost';
@@ -23,6 +24,7 @@ function AppRoutes() {
     <Routes>
       <Route element={<DashboardLayout />}>
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/daily" element={<Daily />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/posts" element={<Posts />} />
         <Route path="/posts/new" element={<CreatePost />} />
