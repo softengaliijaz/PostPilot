@@ -21,7 +21,40 @@ async function request(key, endpoint, form, requestId) {
   return response.json();
 }
 
-export async function inspectProfile(key, profile) {
+export async function findProfile(key, requested) {
+  const listing = await request(key, "uploadposts/users").catch(() => {
+    throw new ApiError(502, "Cannot list Upload-Post profiles. Check your API key and internet connection.");
+  });
+  const profiles = listing.profiles || [];
+  if (!profiles.length) throw new ApiError(409, "Create a profile under Manage Users in Upload-Post first.");
+  const chosen = requested
+    ? profiles.find(p => p.username === requested)
+    : profiles.length === 1 && profiles[0];
+  if (!chosen?.username)
+    throw new ApiError(409, "Enter the exact profile username under Advanced in addition to the API key.");
+  return {
+    profile: chosen.username,
+    freePlan: ["default", "free"].includes(String(listing.plan).toLowerCase()),
+  };
+}
+
+async function resolvePage(key, profile, platform, expectedId) {
+  const query = new URLSearchParams({ profile_username: profile });
+  const result = await request(key, "uploadposts/users/" + platform + "-page?" + query)
+    .catch(() => { throw new ApiError(502, "Could not verify the " + platform + " Page. Check Page permissions in Upload-Post."); });
+  const normalize = id => String(id || "").replace(/^urn:li:organization:/, "");
+  const pinned = normalize(result.selected_page_id);
+  const pages = result.pages || [];
+  if (expectedId && pinned && expectedId !== pinned)
+    throw new ApiError(409, "The pinned " + platform + " Page differs from your saved destination. Check Manage Users.");
+  const id = pinned || (pages.length === 1 ? normalize(pages[0].id) : "");
+  const page = pages.find(item => normalize(item.id) === id);
+  if (!page || !/^\d+$/.test(id) || (expectedId && expectedId !== id))
+    throw new ApiError(409, "Select the intended " + platform + " Page in Upload-Post under Manage Users, then scan again.");
+  return { id, name: page.name || id };
+}
+
+export async function inspectProfile(key, profile, settings) {
   const result = await request(
     key,
     "uploadposts/users/" + encodeURIComponent(profile),
@@ -37,7 +70,7 @@ export async function inspectProfile(key, profile) {
   for (const p of platforms) {
     const account = linked?.[p];
     const id = typeof account === "string" ? account : account?.username;
-    if (!id)
+    if (!id || account?.reauth_required)
       throw new ApiError(
         409,
         "Connect " + p + " in your Upload-Post profile first.",
@@ -45,7 +78,11 @@ export async function inspectProfile(key, profile) {
     accounts[p] = String(id);
     names[p] = String(account.handle || account.display_name || id);
   }
-  return { accounts, names };
+  const facebook = await resolvePage(key, profile, "facebook", settings.facebookPage);
+  const linkedin = await resolvePage(key, profile, "linkedin", settings.linkedinPage);
+  names.facebook = facebook.name;
+  names.linkedin = linkedin.name;
+  return { accounts, names, facebookPage: facebook.id, linkedinPage: linkedin.id };
 }
 
 export async function submitVideo(
@@ -56,6 +93,7 @@ export async function submitVideo(
   caption,
   requestId,
   linkedinPage,
+  facebookPage,
 ) {
   const form = new FormData();
   form.set("user", profile);
@@ -63,6 +101,7 @@ export async function submitVideo(
   form.set("title", caption);
   if (platform === "linkedin")
     form.set("target_linkedin_page_id", linkedinPage);
+  if (platform === "facebook") form.set("facebook_page_id", facebookPage);
   form.set("async_upload", "true");
   form.set("request_id", requestId);
   form.set(
@@ -100,9 +139,9 @@ export function outcome(response, platform) {
       status: "failed",
       errorMessage: "Platform disconnected or skipped.",
     };
-  if (["pending", "processing", "in_progress"].includes(result?.status))
+  if (["pending", "queued", "processing", "in_progress"].includes(result?.status))
     return null;
-  if (result?.status === "failed")
+  if (["failed", "retryable"].includes(result?.status))
     return {
       status: "failed",
       errorMessage: "Upload failed. Check the request in Upload-Post.",

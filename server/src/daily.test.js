@@ -75,6 +75,8 @@ describe("Daily publishing", () => {
         "Another programming lesson on building web applications with Node.";
       const sent = new Map();
       let submissions = 0;
+      let plan = "default";
+      let facebookPin = "456";
       try {
         await mongoose.connect(process.env.TEST_MONGO_URI, { dbName });
         const folder = path.join(root, "reels-social-media");
@@ -94,6 +96,18 @@ describe("Daily publishing", () => {
         }
         vi.stubGlobal("fetch", async (url, options) => {
           const { pathname, searchParams } = new URL(url);
+          if (pathname.endsWith("/users"))
+            return Response.json({ profiles: [{ username: "user" }], plan });
+          if (pathname.endsWith("/facebook-page"))
+            return Response.json({
+              pages: [{ id: "456", name: "Test Page" }, { id: "789", name: "Other" }],
+              selected_page_id: facebookPin,
+            });
+          if (pathname.endsWith("/linkedin-page"))
+            return Response.json({
+              pages: [{ id: "urn:li:organization:123", name: "Test Company" }],
+              selected_page_id: null,
+            });
           if (pathname.includes("/users/"))
             return Response.json({
               profile: {
@@ -113,6 +127,8 @@ describe("Daily publishing", () => {
             submissions++;
             const id = options.headers["Idempotency-Key"];
             const platform = options.body.get("platform[]");
+            if (platform === "facebook") expect(options.body.get("facebook_page_id")).toBe("456");
+            if (platform === "linkedin") expect(options.body.get("target_linkedin_page_id")).toBe("123");
             sent.set(id, [platform, options.body.get("title")]);
             if (platform === "instagram")
               throw Error("Timed out after sending");
@@ -130,11 +146,24 @@ describe("Daily publishing", () => {
         const start = new Date("2026-12-23T04:00Z");
         await runDaily(start);
         await enable().expect(409);
+        facebookPin = null;
+        await request(app).post(daily + "/sync").send({ key: "private-key" }).expect(409);
+        facebookPin = "456";
+        await request(app).post(daily + "/sync").send({ key: "private-key" }).expect(200);
+        await enable().expect(409);
+        plan = "Basic";
+        facebookPin = "789";
+        await request(app).post(daily + "/sync").send({}).expect(409);
+        facebookPin = "456";
         await request(app)
           .post(daily + "/sync")
           .send({ profile: "user", linkedinPage: "123", key: "private-key" })
           .expect(200);
         const state = await request(app).get(daily).expect(200);
+        expect(state.body.data).toMatchObject({
+          profile: "user", linkedinPage: "123", facebookPage: "456", freePlan: false,
+          names: { facebook: "Test Page", linkedin: "Test Company" },
+        });
         expect(state.text).not.toContain("encryptedKey");
         expect(state.text).not.toContain("private-key");
         const video = state.body.data.items[0]._id;

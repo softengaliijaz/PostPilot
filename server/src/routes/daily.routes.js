@@ -45,6 +45,7 @@ router.get(
     }));
     sendSuccess(res, 200, {
       ...settings,
+      direct: !settings?.profile,
       timezone: timezone(),
       platforms,
       items,
@@ -72,13 +73,21 @@ router.post(
       new Automation();
     if (settings.enabled)
       throw new ApiError(409, "Pause publishing before syncing manually.");
+    if (!settings.profile && !req.body?.key && !Object.keys(req.body || {}).length) {
+      const warnings = await syncLibrary();
+      await syncHistory(settings, null);
+      await Automation.updateOne({ _id: "daily" }, { warnings, lastScan: new Date() });
+      return sendSuccess(res, 200, null, "History synced");
+    }
+    if (!settings.profile && settings.accounts?.size)
+      throw new ApiError(409, "Direct connections already own this queue.");
     const parsed = z
       .object({
         profile: z
           .string()
           .trim()
-          .regex(/^[\w@-]{1,120}$/),
-        linkedinPage: z.string().trim().regex(/^\d+$/),
+          .regex(/^[\w@-]{1,120}$/).optional(),
+        linkedinPage: z.string().trim().regex(/^\d+$/).optional(),
         key: z.string().trim().min(1).max(2048),
       })
       .strict()
@@ -89,23 +98,23 @@ router.post(
     )
       throw new ApiError(
         400,
-        "Enter a valid profile, LinkedIn Page ID and API key.",
+        "Enter the Upload-Post API key and check any optional profile or Page details.",
       );
     if (!process.env.TOKEN_ENCRYPTION_KEY)
       throw new ApiError(503, "Configure the server encryption key.");
     if (parsed.success) {
       if (
         settings.profile &&
-        (settings.profile !== parsed.data.profile ||
-          settings.linkedinPage !== parsed.data.linkedinPage)
+        ((parsed.data.profile && settings.profile !== parsed.data.profile) ||
+          (parsed.data.linkedinPage && settings.linkedinPage !== parsed.data.linkedinPage))
       ) {
         throw new ApiError(
           409,
           "This list belongs to a different profile or Page.",
         );
       }
-      settings.profile = parsed.data.profile;
-      settings.linkedinPage = parsed.data.linkedinPage;
+      settings.profile ||= parsed.data.profile;
+      settings.linkedinPage ||= parsed.data.linkedinPage;
     }
     const warnings = await syncLibrary();
     await syncHistory(
@@ -133,12 +142,15 @@ router.put(
       .safeParse(req.body);
     if (!parsed.success) throw new ApiError(400, "Invalid publishing settings");
     const filter = { _id: "daily" };
-    if (parsed.data.enabled) filter.syncedAt = { $ne: null };
+    if (parsed.data.enabled) {
+      filter.syncedAt = { $ne: null };
+      filter.freePlan = { $ne: true };
+    }
     const updated = await Automation.findOneAndUpdate(filter, parsed.data);
     if (!updated)
       throw new ApiError(
         409,
-        "Sync the four accounts before enabling publication.",
+        "Sync connected accounts before enabling publication.",
       );
     sendSuccess(res, 200, null);
   }),
@@ -148,6 +160,9 @@ router.post(
   "/:id/:platform/resolve",
   asyncHandler(async (req, res) => {
     const { id, platform } = req.params;
+    const settings = await Automation.findById("daily");
+    if (!settings?.profile && (!settings?.names?.has(platform) || (platform === "tiktok" && req.body.action === "retry")))
+      throw new ApiError(409, "Use a connected destination. TikTok drafts require a separate confirmation.");
     if (
       !platforms.includes(platform) ||
       !["published", "retry"].includes(req.body.action)

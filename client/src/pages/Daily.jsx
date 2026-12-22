@@ -30,12 +30,19 @@ const tones = {
   pending: "info",
 };
 const format = (value) => new Date(value).toLocaleString();
+const webDestinations = {
+  facebook: "https://business.facebook.com/",
+  instagram: "https://www.instagram.com/",
+  tiktok: "https://www.tiktok.com/tiktokstudio/upload",
+  linkedin: "https://www.linkedin.com/feed/",
+};
 
 function Connect({ data, send, busy }) {
   function submit(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
+    if (!values.profile.trim()) delete values.profile;
     form.elements.key.value = "";
     send(() => api.post("/daily/sync", values));
   }
@@ -48,43 +55,33 @@ function Connect({ data, send, busy }) {
         {data.syncedAt ? "Reconnect profile" : "Connect your four accounts"}
       </summary>
       <p className="my-3 max-w-3xl text-xs leading-5 text-[var(--app-muted)]">
-        Link all four accounts in one{" "}
+        Link Facebook, Instagram, TikTok and LinkedIn under one profile in{" "}
         <a
           className="font-semibold underline"
-          href="https://app.upload-post.com/"
+          href="https://app.upload-post.com/manage-users"
           target="_blank"
           rel="noreferrer"
         >
-          Upload-Post profile
+          Manage Users
         </a>
-        . Pin the correct Facebook and LinkedIn Pages there. Use that same
-        LinkedIn organization ID here. The scan reads existing posts without
-        publishing. The service sends videos and captions to Upload-Post when
-        you enable publishing. Provider limits and fees may apply.
+        . If you manage multiple Pages, pin the intended Facebook and LinkedIn
+        Pages. Then copy your key from{" "}
+        <a
+          className="font-semibold underline"
+          href="https://app.upload-post.com/api-keys"
+          target="_blank"
+          rel="noreferrer"
+        >
+          API Keys
+        </a>
+        . The scan detects your profile and Pages and checks history without
+        publishing. Publishing sends videos and captions to Upload-Post. TikTok
+        requires a paid plan.
       </p>
       <form
         onSubmit={submit}
-        className="grid gap-3 text-xs font-semibold sm:grid-cols-2 xl:grid-cols-4"
+        className="grid gap-3 text-xs font-semibold sm:grid-cols-[minmax(0,1fr)_auto]"
       >
-        <label className="grid gap-2">
-          Profile username
-          <input
-            required
-            className={input}
-            name="profile"
-            defaultValue={data.profile}
-          />
-        </label>
-        <label className="grid gap-2">
-          LinkedIn Page ID
-          <input
-            required
-            className={input}
-            name="linkedinPage"
-            pattern="[0-9]+"
-            defaultValue={data.linkedinPage}
-          />
-        </label>
         <label className="grid gap-2">
           Upload-Post API key
           <input
@@ -98,6 +95,20 @@ function Connect({ data, send, busy }) {
         <Button type="submit" className="self-end" disabled={busy}>
           {busy ? "Checking…" : "Scan upload history"}
         </Button>
+        <details className="sm:col-span-2">
+          <summary className="cursor-pointer">
+            Advanced · Choose a profile if you have several
+          </summary>
+          <label className="mt-3 grid max-w-sm gap-2">
+            Profile username
+            <input
+              className={input}
+              name="profile"
+              defaultValue={data.profile}
+              readOnly={Boolean(data.profile)}
+            />
+          </label>
+        </details>
       </form>
     </details>
   );
@@ -152,6 +163,21 @@ function Episode({ item, data, send, busy }) {
         <p className="my-3 whitespace-pre-wrap break-words text-sm leading-6">
           {post?.captions?.[platform]}
         </p>
+        {data.direct && <div className="my-3 flex flex-wrap items-center gap-3 text-xs">
+          <Button variant="secondary" size="sm" onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(post.captions[platform]);
+              toast.success("Caption copied");
+            } catch { toast.error("Select and copy the caption above."); }
+          }} disabled={!post}>Copy caption</Button>
+          <a className="underline" href={"/api/v1/daily/" + item._id + "/video"} download={post?.videoPath?.split(/[\\/]/).pop()}>Download MP4</a>
+          <a className="underline" href={webDestinations[platform]} target="_blank" rel="noreferrer">Open {platformNames[platform]}</a>
+          {platform === "tiktok" && data.names?.tiktok && data.syncedAt && !log &&
+            <Button disabled={busy} size="sm" onClick={() => {
+              if (window.confirm("Send this video to your TikTok inbox as a draft? Paste the caption and finish publishing in TikTok."))
+                send(() => api.post("/direct/draft/" + item._id, { confirmed: true }));
+            }}>Send to TikTok drafts</Button>}
+        </div>}
         {log && (
           <p className="mb-3 break-all text-xs">
             {format(log.attemptedAt)} {log.errorMessage} {log.requestId}
@@ -169,6 +195,7 @@ function Episode({ item, data, send, busy }) {
         )}
         {!data.enabled &&
           data.syncedAt &&
+          data.names?.[platform] &&
           (!log || ["failed", "review"].includes(log.status)) && (
             <div className="flex flex-wrap gap-2">
               <Button
@@ -179,7 +206,7 @@ function Episode({ item, data, send, busy }) {
               >
                 Already posted on {platformNames[platform]}
               </Button>
-              {log && (
+              {log && !(platform === "tiktok" && data.direct) && (
                 <Button
                   size="sm"
                   disabled={busy}
@@ -227,7 +254,7 @@ export default function Daily() {
     if (
       !enabled &&
       !window.confirm(
-        "Confirm that the next videos are correct, including any older posts the scan missed. Start publishing to all four accounts? Uploads can start immediately after the scheduled time.",
+        "Start publishing to " + Object.keys(data.names || {}).filter(p => !data.direct || p !== "tiktok").map(p => platformNames[p]).join(", ") + "? Check for missed matches first. Uploads may start immediately after the scheduled time.",
       )
     )
       return;
@@ -247,7 +274,7 @@ export default function Daily() {
       <PageHeader
         eyebrow="Automation"
         title="Daily queue"
-        description="One video per platform each day, starting with its first missing upload."
+        description="One video per connected destination each day. Open a video for captions and browser sharing."
       />
       <Card className="mb-4 p-5 text-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -276,18 +303,21 @@ export default function Daily() {
               />
               {data.timezone}
             </label>
-            {syncedAt && !enabled && (
+            {(syncedAt || Object.keys(data.names || {}).length > 0) && !enabled && (
               <Button
                 variant="secondary"
                 disabled={busy}
                 onClick={() => send(() => api.post("/daily/sync", {}))}
               >
                 <RefreshCw size={16} />
-                Sync
+                {syncedAt ? "Sync" : "Scan upload history"}
               </Button>
             )}
             <Button
-              disabled={busy || (!enabled && (!syncedAt || !items.length))}
+              disabled={
+                busy ||
+                (!enabled && (!syncedAt || !items.length || data.freePlan))
+              }
               onClick={toggle}
             >
               {enabled ? (
@@ -304,6 +334,12 @@ export default function Daily() {
             </Button>
           </div>
         </div>
+        {data.freePlan && (
+          <p role="alert" className="mt-3">
+            Your plan excludes TikTok publishing. Sync again after activating an
+            eligible plan.
+          </p>
+        )}
         {data.issue && (
           <p role="alert" className="mt-3">
             {data.issue}
@@ -314,7 +350,10 @@ export default function Daily() {
             {text}
           </p>
         ))}
-        {!enabled && <Connect data={data} send={send} busy={busy} />}
+        {data.direct ? <p className="mt-4 text-sm">
+          <a href="/accounts" className="font-semibold underline">Connect accounts directly</a>
+          {" "}and scan history before starting. TikTok drafts require your confirmation and final publication in TikTok.
+        </p> : !enabled && <Connect data={data} send={send} busy={busy} />}
         {!enabled && syncedAt && (
           <p className="mt-3 text-xs">
             Check the next videos before starting. Edited captions and posts
@@ -334,7 +373,7 @@ export default function Daily() {
               <div className="flex items-center justify-between">
                 <strong className="text-sm">{platformNames[p]}</strong>
                 <Badge>
-                  {syncedAt ? count + " / " + items.length : "Unchecked"}
+                  {syncedAt && data.names?.[p] ? count + " / " + items.length : "Unchecked"}
                 </Badge>
               </div>
               <p className="my-2 truncate text-xs text-[var(--app-muted)]">
@@ -347,7 +386,7 @@ export default function Daily() {
                 />
               </div>
               <p className="text-xs leading-5">
-                {!syncedAt
+                {!data.names?.[p] ? "Connect in Accounts" : !syncedAt
                   ? "Scan history to find your next video."
                   : next
                     ? next.results[p]?.errorMessage || "Next · " + next.title
@@ -398,7 +437,7 @@ export default function Daily() {
                       <Badge variant={tones[log?.status]}>
                         {log?.imported
                           ? "Matched"
-                          : log?.status || (syncedAt ? "Queued" : "Unchecked")}
+                          : log?.status || (syncedAt && data.names?.[p] ? (data.direct && p === "tiktok" ? "Manual" : "Queued") : "Unchecked")}
                       </Badge>
                     </span>
                   );

@@ -5,6 +5,7 @@ import PageHeader from "../../components/common/PageHeader";
 import Card from "../../components/ui/Card";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
+import DirectAccounts from "./DirectAccounts";
 
 const platforms = [
   {
@@ -54,9 +55,9 @@ export default function ConnectedAccounts() {
         title="Connected accounts"
         description="Manage social profiles available to PostPilot."
       />
-      <a className="mb-4 block text-sm font-semibold underline" href="/daily">
-        Manage daily accounts and sync history
-      </a>
+      <DirectAccounts />
+      <details>
+      <summary className="mb-3 cursor-pointer text-sm font-semibold">Manual publishing and legacy integrations</summary>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         {platforms.map((platform) => {
           const account = daily?.names?.[platform.id]
@@ -100,7 +101,7 @@ export default function ConnectedAccounts() {
                 </div>
               )}
               {account?.daily ? (
-                <p className="mt-3 text-xs">Managed by Upload-Post</p>
+                <p className="mt-3 text-xs">Managed in Daily queue</p>
               ) : platform.id === "facebook" ? (
                 account ? (
                   <Button
@@ -141,6 +142,7 @@ export default function ConnectedAccounts() {
           );
         })}
       </div>
+      </details>
     </div>
   );
 }

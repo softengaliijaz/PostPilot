@@ -4,7 +4,8 @@ import Automation from "../models/Automation.js";
 import ApiError from "../utils/ApiError.js";
 import { encryptSecret } from "../utils/tokenEncryption.js";
 import { platforms } from "./library.service.js";
-import { inspectProfile, readHistory } from "../integrations/uploadPost.js";
+import { findProfile, inspectProfile, readHistory } from "../integrations/uploadPost.js";
+import { adapters, directAccount } from "./direct.service.js";
 
 const normalize = (text) =>
   String(text || "")
@@ -52,28 +53,41 @@ export async function refreshStatus(post) {
   );
 }
 
-export async function syncHistory(settings, key, connecting = false) {
-  const { profile, linkedinPage } = settings;
-  const { accounts, names } = await inspectProfile(key, profile);
+export async function verifyDestinations(settings, key) {
+  const { profile, freePlan } = await findProfile(key, settings.profile);
+  const destinations = await inspectProfile(key, profile, settings);
   if (
     settings.accounts &&
-    platforms.some((p) => settings.accounts.get(p) !== accounts[p])
+    platforms.some((p) => settings.accounts.get(p) !== destinations.accounts[p])
   ) {
     throw new ApiError(
       409,
       "Connected account changed. Restore the original accounts to keep their upload history.",
     );
   }
+  if (freePlan && settings.enabled)
+    throw new ApiError(409, "TikTok requires a paid Upload-Post plan. Pause and sync before resuming.");
+  return { profile, freePlan, ...destinations };
+}
+
+export async function syncHistory(settings, key, connecting = false) {
+  const direct = !settings.profile && !key;
+  const verified = direct ? {} : await verifyDestinations(settings, key);
+  const { profile, linkedinPage } = verified;
+  const targets = direct ? platforms.filter(p => settings.names?.has(p)) : platforms;
+  if (!targets.length) throw new ApiError(409, "Connect an account before scanning.");
   const posts = await Post.find({ sourceKey: { $exists: true } });
   const matches = new Map();
-  for (const platform of platforms) {
-    const feed = await readHistory(key, profile, platform, linkedinPage).catch(
+  for (const platform of targets) {
+    const feed = await (direct
+      ? adapters[platform].history(await directAccount(platform))
+      : readHistory(key, profile, platform, linkedinPage)).catch(
       () => {
         throw new ApiError(
           502,
           "Could not read " +
             platform +
-            " history. Check Page access and provider permissions.",
+            " history. Check account access and app permissions.",
         );
       },
     );
@@ -96,7 +110,7 @@ export async function syncHistory(settings, key, connecting = false) {
       });
     }
   }
-  // Only commit matches after all four history reads succeed.
+  // Commit matches only after every connected account was checked.
   for (const match of matches.values()) {
     const existing = await Log.findOne({ deliveryKey: match.deliveryKey });
     if (existing?.status === "published") continue;
@@ -107,14 +121,12 @@ export async function syncHistory(settings, key, connecting = false) {
     );
   }
   for (const post of posts) await refreshStatus(post);
-  const update = { syncedAt: new Date(), names, issue: "" };
-  if (connecting)
+  const update = { syncedAt: new Date(), ...verified, issue: "" };
+  if (connecting && !direct)
     Object.assign(update, {
-      profile,
-      linkedinPage,
-      accounts,
       encryptedKey: encryptSecret(key),
       enabled: false,
     });
   await Automation.updateOne({ _id: "daily" }, update, { upsert: true });
+  return verified;
 }

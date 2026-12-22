@@ -7,13 +7,14 @@ import {
   syncLibrary,
   videoFile,
 } from "../services/library.service.js";
-import { syncHistory, refreshStatus } from "../services/history.service.js";
+import { syncHistory, refreshStatus, verifyDestinations } from "../services/history.service.js";
 import {
   checkVideo,
   submitVideo,
   outcome,
 } from "../integrations/uploadPost.js";
 import { decryptSecret } from "../utils/tokenEncryption.js";
+import { adapters, directAccount } from "../services/direct.service.js";
 
 export const timezone = () => process.env.DEFAULT_TIMEZONE || "Asia/Karachi";
 
@@ -82,7 +83,7 @@ export async function deliver(log, post, settings, key, now) {
         { $or: [{ nextCheck: null }, { nextCheck: { $lte: now } }] },
       ],
     },
-    { lease, leaseUntil: new Date(+now + 240000) },
+    { lease, leaseUntil: new Date(+now + 15 * 60000) },
     { returnDocument: "after" },
   );
   if (!claimed) return;
@@ -96,6 +97,27 @@ export async function deliver(log, post, settings, key, now) {
     nextCheck: new Date(+now + 60000),
     errorMessage: "",
   };
+  if (!settings.profile) {
+    // A terminated worker could have sent the video already. Reconcile via
+    // platform history instead of repeating an uncertain direct upload.
+    let result = { status: "review", errorMessage: "Check the platform and sync before retrying." };
+    if (sending && platform !== "tiktok") {
+      const write = await Log.updateOne(filter, {
+        status: "pending", attemptedAt: now, $inc: { attempts: 1 },
+      });
+      if (!write.matchedCount) return;
+      try {
+        const account = await directAccount(platform);
+        const file = await videoFile(post.videoPath);
+        result = await adapters[platform].publish(account, file, post.captions.get(platform));
+      } catch {
+        result.errorMessage = "Direct upload unconfirmed. Check the platform, permissions and source video.";
+      }
+    }
+    await Log.updateOne(filter, { ...update, ...result, nextCheck: null });
+    await refreshStatus(post);
+    return;
+  }
   try {
     let result;
     if (sending) {
@@ -115,6 +137,7 @@ export async function deliver(log, post, settings, key, now) {
         post.captions.get(platform),
         requestId,
         settings.linkedinPage,
+        settings.facebookPage,
       );
       update.requestId = result.request_id || requestId;
     } else {
@@ -160,6 +183,7 @@ export async function deliver(log, post, settings, key, now) {
 }
 
 export async function runDaily(now = new Date()) {
+  const startedAt = Date.now();
   await Promise.all([Post.init(), Log.init()]);
   const settings = await Automation.findById("daily").select("+encryptedKey");
   const clock = localClock(now);
@@ -181,24 +205,33 @@ export async function runDaily(now = new Date()) {
     );
   }
   if (!settings?.enabled) return;
-  const key = decryptSecret(settings.encryptedKey);
+  const key = settings.profile ? decryptSecret(settings.encryptedKey) : null;
+  const targets = settings.profile ? platforms :
+    platforms.filter(p => p !== "tiktok" && settings.names?.has(p));
   const posts = await Post.find({ sourceKey: { $exists: true } }).sort({
     sourceKey: 1,
   });
   if (due) {
-    await syncHistory(settings, key);
+    const verified = await syncHistory(settings, key);
+    settings.facebookPage = verified.facebookPage;
     if (!(await Automation.exists({ _id: "daily", enabled: true }))) return;
-    for (const platform of platforms)
+    for (const platform of targets)
       await reserve(platform, posts, clock.date);
     await Automation.updateOne({ _id: "daily" }, { lastChecked: clock.date });
   }
-  for (const log of await Log.find({
+  const deliveries = await Log.find({
+    platform: { $in: targets },
     deliveryKey: { $exists: true },
     status: { $in: ["pending", "retry"] },
-  })) {
+  });
+  if (key && !due && deliveries.some(log => log.status === "retry" && (!log.nextCheck || log.nextCheck <= now))) {
+    const verified = await verifyDestinations(settings, key);
+    settings.facebookPage = verified.facebookPage;
+  }
+  for (const log of deliveries) {
     if (!(await Automation.exists({ _id: "daily", enabled: true }))) return;
     const post = posts.find((p) => p._id.equals(log.postId));
-    if (post) await deliver(log, post, settings, key, now);
+    if (post) await deliver(log, post, settings, key, new Date(+now + Date.now() - startedAt));
   }
 }
 

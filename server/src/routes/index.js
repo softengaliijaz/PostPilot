@@ -10,8 +10,10 @@ import settingsRoutes from "./settings.routes.js";
 import facebookRoutes from "../integrations/facebook/facebook.routes.js";
 
 import dailyRoutes from "./daily.routes.js";
+import directRoutes from "./direct.routes.js";
 
 const router = Router();
+router.use("/direct", directRoutes);
 router.use("/daily", dailyRoutes);
 router.use("/dashboard", dashboardRoutes);
 router.use("/posts", postRoutes);
